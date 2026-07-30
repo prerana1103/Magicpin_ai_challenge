@@ -32,13 +32,12 @@ three multi-turn open challenges explicitly:
 
 - **Auto-reply detection**: canned-phrase regexes + "same message 3rd time"
   → try once for a human, then exit.
-- **Intent-handoff**: an explicit yes/go-ahead routes straight to action
-  (never a re-qualifying question — this is the exact Pattern D failure the
-  brief calls out).
+- **Intent-handoff**: If the merchant explicitly agrees (e.g. "yes", "go ahead"), the bot proceeds directly with the requested action instead of asking unnecessary follow-up questions.
+
 - **Graceful exit**: explicit decline, or auto-reply persisting after one
   retry, ends the conversation politely.
 
-## Why deterministic, not an LLM call
+## Design Decisions
 
 The brief explicitly green-lights either approach ("start small and
 deterministic" per the challenge's own step-by-step guidance). A rule-based
@@ -53,26 +52,16 @@ composer:
 
 ## Tradeoffs
 
-- **Coverage vs. nuance**: 26 trigger kinds have hand-written recipes; this
+- **Coverage vs. nuance**: A deterministic recipe is defined for each supported trigger kind; this
   gets broad coverage but each recipe is a fixed template, so phrasing is
   less varied than an LLM would produce across many merchants of the same
   kind. `already_sent()` and the per-conversation cache reduce visible
   repetition, but the underlying sentence structure per kind repeats.
-- **Placeholder triggers**: ~9 of the 30 canonical pairs carry
-  `payload.placeholder: true` (no real trigger-specific facts). Rather than
-  writing a plausible-sounding but unverifiable message, we deliberately
-  produce a shorter, more generic one grounded on real merchant/category
-  data. This likely costs some "specificity" score, but hallucinating a fake
-  digest citation or competitor name would be worse.
-- **No embeddings/retrieval**: `digest_item()` and `active_offer()` are
-  simple exact-ID / status lookups, not similarity search. Fine at this
-  dataset's scale (single-digit items per category); wouldn't scale past a
-  few dozen digest entries per category without real retrieval.
-- **Language**: composer emits English/Hindi-English-mix words only where a
-  template explicitly includes them (e.g. "Samajh gayi" in the auto-reply
-  handler). It doesn't yet detect per-turn language switches within
-  `/v1/reply` (§12.4 in the brief) — a fuller version would inspect
-  `merchant.identity.languages` and the incoming message's script to decide.
+- **Placeholder triggers**:Some triggers provide minimal contextual information, making highly specific messages impossible without fabricating details. In these cases, the system intentionally generates shorter, contextually grounded responses using verified merchant and category information instead of inventing trigger-specific facts.
+  
+- **No embeddings/retrieval**: Functions such as `digest_item()` and `active_offer()` rely on direct ID and status lookups rather than semantic search. This approach is efficient for the current dataset but would require a retrieval layer to scale to much larger knowledge bases.
+
+- **Language**: The composer primarily generates English messages with limited Hindi-English phrases where explicitly defined in templates (e.g., "Samajh gayi"). It does not currently adapt dynamically to language changes within a conversation; a future version could detect the incoming message language and generate responses accordingly.
 
 ## What additional context would have helped most
 
