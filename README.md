@@ -1,4 +1,4 @@
-# magicpin AI Challenge — Submission
+# Magicpin AI Challenge — Submission
 
 ## Approach
 
